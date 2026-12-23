@@ -1,0 +1,12 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "poppy-core",
+  "description": "Serve Poppy 1.0 discovery and RFC 9728 OAuth metadata with Fetch or a TypeScript server adapter.",
+  "excludeFolders": ["tests", "dist", ".github", "node_modules"],
+  "excludeFiles": ["RELEASE.md", "LICENSE", "parse.ts", "index.ts", "package-lock.json"],
+  "rules": [
+    "Create one handler at startup. Use satisfies PoppyOptions for typed config, and never put secrets in published declarations.",
+    "Return the handler’s response unchanged. Fall through to your app only when it returns undefined.",
+    "Allowlist exact public hosts. Never derive the allowlist from request or forwarding headers."
+  ]
+}

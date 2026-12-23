@@ -1,0 +1,63 @@
+{
+  "name": "poppy-core",
+  "version": "0.1.0",
+  "description": "Personal Agent Protocol (Poppy 1.0) discovery and RFC 9728 metadata for Fetch and server adapters",
+  "license": "MIT",
+  "author": "Switchfrog",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "keywords": [
+    "poppy",
+    "personal-agent-protocol",
+    "well-known",
+    "fetch",
+    "oauth",
+    "rfc9728",
+    "mcp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/switchfrog/poppy-core.git"
+  },
+  "homepage": "https://github.com/switchfrog/poppy-core#readme",
+  "bugs": "https://github.com/switchfrog/poppy-core/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm,cjs --dts --clean",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.spec.ts",
+    "check:package": "npm pack --silent && publint && attw poppy-core-*.tgz"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.6",
+    "@types/node": "26.6.12",
+    "publint": "0.3.25",
+    "tsdown": "0.23.11",
+    "typescript": "7.1.2"
+  }
+}
