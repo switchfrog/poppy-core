@@ -2,7 +2,7 @@
 
 Serve [Personal Agent Protocol (Poppy 1.0)](https://personalagentprotocol.org/docs/1.0/spec) discovery (`/.well-known/poppy.json`) and [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728) OAuth protected-resource metadata (`/.well-known/oauth-protected-resource`) from any Web `fetch` runtime or TypeScript server adapter.
 
-A static `poppy.json` in `public/` leaks production metadata on preview URLs, and SPA catch-alls often answer missing OAuth metadata routes with `200 text/html` where agents expect a JSON `404`. `poppy-core` validates your public declarations once at startup, prebuilds the JSON per allowed host, and leaves every other route to your app. Zero runtime dependencies, dual ESM and CommonJS, for Cloudflare Workers, Bun, Deno, and Node.js 22.18+.
+A static `poppy.json` in `public/` leaks production metadata on preview URLs, and SPA catch-alls often answer missing OAuth metadata routes with `200 text/html` where agents expect a JSON `404`. `poppy-core` validates your public declarations once at startup, prebuilds the JSON per allowed host, and leaves every other route to your app. Zero runtime dependencies, dual ESM and CommonJS, for Cloudflare Workers, Bun, Deno, and Node.js 18.17+ (building and testing this package requires Node.js 22.18+).
 
 ```sh
 npm install poppy-core
@@ -73,7 +73,7 @@ const poppy = createPoppy({
 
 export const server = createServer((req, res) => {
   const url = req.url ?? "/";
-  const abs = /^https?:\/\//i.test(url) ? URL.parse(url) : null;
+  const abs = /^https?:\/\//i.test(url) && URL.canParse(url) ? new URL(url) : null;
   const host = req.headersDistinct.host;
   const http80 = abs?.protocol === "http:" && host?.length === 1 && host[0]?.toLowerCase() === `${abs.host}:80`;
   const hit = poppy.respond({
@@ -95,7 +95,14 @@ Pass the exact pathname without a query string (don't run origin-form `//evil.te
 
 Managed responses return `200`, `304` (`If-None-Match: *`), `404`, `405` (with `Allow: GET, HEAD`), or `412` (non-`*` `If-Match`) with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `Vary: Host`. On frameworks that merge upstream headers, strip `staleHeaders` and append `Host` to any existing `Vary` value rather than overwriting `Vary: Origin`. Explicit routers can mount `poppy.paths` (`discoveryPath` and `metadataPath` are also exported).
 
-Two-stage integrations can call `const config = parseOptions(raw)` at build or startup time (throwing `PoppyConfigError` with `err.field` and `err._tag`, and returning a deeply frozen `ParsedOptions`) and pass `config` to `createResponder(config)` at runtime. `PoppyOptions` also accepts `supabaseUrl` (derives `<origin>/auth/v1`) and top-level `auth: { scopes, scope_hints }` (auto-merges declared, `poppy:browser-sign-in`, and v1 `mediated-sign-in` scopes into `scopes_supported`).
+Two-stage integrations can call `const config = parseOptions(raw)` at build or startup time and pass `config` to `createResponder(config)` at runtime. Parsing returns deeply frozen `ParsedOptions` or throws `PoppyConfigError` with `err.field` and `err._tag`.
+
+Framework adapters can pass a second argument: `parseOptions(raw, { rootOnly: true, allowPausedScopes: true })`. Both flags default to `false`. `createPoppy` keeps those defaults.
+
+- `rootOnly` skips automatic same-host MCP child metadata routes and rejects `oauth.resourcePaths`. Use it if your router only serves origin metadata.
+- `allowPausedScopes` keeps RFC 9728 `oauth.scopes_supported` available to other clients when `oauth.disabled` is `true`. Poppy sign-in stays off.
+
+`PoppyOptions` also accepts `supabaseUrl` (derives `<origin>/auth/v1`) and top-level `auth: { scopes, scope_hints }` (auto-merges declared, `poppy:browser-sign-in`, and v1 `mediated-sign-in` scopes into `scopes_supported`).
 
 Verify any live server or adapter with [`poppy-conformance`](https://github.com/switchfrog/poppy-conformance):
 

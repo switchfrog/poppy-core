@@ -5,7 +5,7 @@
   "license": "MIT",
   "author": "Switchfrog",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=18.17.0"
   },
   "keywords": [
     "poppy",

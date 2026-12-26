@@ -147,7 +147,7 @@ function resourcePath(value: unknown, path: string) {
   return urlPath(value, path);
 }
 
-function parseOAuth(value: unknown, project: unknown, auth: unknown) {
+function parseOAuth(value: unknown, project: unknown, auth: unknown, allowPausedScopes: boolean) {
   if (value === undefined && project === undefined) {
     if (auth !== undefined) invalid("auth", "requires an issuer");
     return;
@@ -167,7 +167,7 @@ function parseOAuth(value: unknown, project: unknown, auth: unknown) {
   const scopes_supported = optional(o.scopes_supported, "oauth.scopes_supported", (v, p) =>
     list(v, p, scopeToken, 0),
   );
-  if (disabled) {
+  if (disabled && !allowPausedScopes) {
     if (scopes_supported?.length) invalid("oauth.scopes_supported", "requires enabled sign-in");
     for (const key of keys)
       if (descriptions[key] !== undefined) invalid(`${path}.${key}`, "requires enabled sign-in");
@@ -293,7 +293,17 @@ function freeze<T>(value: T): Frozen<T> {
   return value as Frozen<T>;
 }
 
-export function parseOptions(options: unknown) {
+export interface AdapterPolicy {
+  /** Serve only origin metadata; leave path-specific MCP metadata to the application. */
+  rootOnly?: boolean;
+  /** Keep scope metadata for other clients when Poppy sign-in is disabled. */
+  allowPausedScopes?: boolean;
+}
+
+export function parseOptions(
+  options: unknown,
+  { rootOnly = false, allowPausedScopes = false }: AdapterPolicy = {},
+) {
   const o = object(options, "poppy", [
     "organization",
     "agent",
@@ -321,10 +331,12 @@ export function parseOptions(options: unknown) {
     unscoped: optional(w.unscoped, "web.unscoped", flag),
     browser_session_endpoint: join?.url,
   };
-  const oauth = parseOAuth(o.oauth, o.supabaseUrl, o.auth);
+  const oauth = parseOAuth(o.oauth, o.supabaseUrl, o.auth, allowPausedScopes);
   const manageOAuthRoute = optional(o.manageOAuthRoute, "manageOAuthRoute", flag) ?? !!oauth;
   const { auth, scopes, resourcePaths } = oauth ?? {};
   const signIn = !!auth && !auth.disabled;
+  if (rootOnly && resourcePaths?.length)
+    invalid("oauth.resourcePaths", "this adapter serves only origin metadata");
   if (!manageOAuthRoute && (scopes?.size || resourcePaths?.length))
     invalid("oauth", "scopes_supported and resourcePaths require managed metadata");
   const agent = optional(o.agent, "agent", (v, p) => ({
@@ -370,6 +382,7 @@ export function parseOptions(options: unknown) {
   }
   const reserved = new Set([discoveryPath, metadataPath]);
   const resources = hosts.map((domain) => {
+    if (rootOnly) return { domain, paths: [] };
     const paths = new Set(resourcePaths);
     for (const [i, { api, target }] of (apis ?? []).entries()) {
       if (!manageOAuthRoute || api.type !== "mcp" || target.domain !== domain) continue;
